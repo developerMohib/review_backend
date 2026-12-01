@@ -16,14 +16,16 @@ export const createSubmissionService = async (
   });
 
   if (existingPendingSubmission) {
-    throw new AppError("You already have a pending submission. Please wait for the mentor's review before submitting a new one.");
+    throw new AppError(
+      "You already have a pending submission. Please wait for the mentor's review before submitting a new one.",
+    );
   }
 
   // ২. Secure Data Creation
   const newSubmission = await prisma.submission.create({
     data: {
       projectName: input.projectName,
-      category: input.category ||null,
+      category: input.category || null,
       repoUrl: input.repoUrl,
       liveUrl: input.liveUrl || "",
       description: input.description,
@@ -39,7 +41,7 @@ export const getMySubmissionsService = async (
   userId: string,
   page: number,
   limit: number,
-  status?: string
+  status?: string,
 ) => {
   const currentPage = Math.max(1, page);
   const pageSize = Math.max(1, Math.min(limit, 50));
@@ -82,13 +84,17 @@ export const getMySubmissionsService = async (
   };
 };
 
-export const getAllSubmissionsService = async (page: number, limit: number, status?: string) => {
+export const getAllSubmissionsService = async (
+  page: number,
+  limit: number,
+  status?: string,
+) => {
   try {
     const skip = (page - 1) * limit;
     const whereClause: any = {};
 
     if (status) {
-      whereClause.status = status; 
+      whereClause.status = status;
     }
 
     const [submissions, totalCount] = await Promise.all([
@@ -116,7 +122,7 @@ export const getAllSubmissionsService = async (page: number, limit: number, stat
 
     // Stats calculation
     const statsData = await prisma.submission.groupBy({
-      by: ['status'],
+      by: ["status"],
       _count: {
         status: true,
       },
@@ -126,11 +132,11 @@ export const getAllSubmissionsService = async (page: number, limit: number, stat
     statsData.forEach((s) => {
       const count = s._count.status;
       stats.total += count;
-      
+
       const lowerStatus = s.status.toLowerCase();
-      if (lowerStatus === 'pending') stats.pending = count;
-      else if (lowerStatus === 'approved') stats.approved = count;
-      else if (lowerStatus === 'rejected') stats.rejected = count;
+      if (lowerStatus === "pending") stats.pending = count;
+      else if (lowerStatus === "approved") stats.approved = count;
+      else if (lowerStatus === "rejected") stats.rejected = count;
     });
 
     return {
@@ -145,8 +151,52 @@ export const getAllSubmissionsService = async (page: number, limit: number, stat
     };
   } catch (error) {
     console.error("❌ Database Error in getAllSubmissionsService:", error);
-    throw error; 
+    throw error;
   }
+};
+
+export const updateSubmissionStatusService = async (
+  submissionId: string,
+  mentorId: string,
+  status: "approved" | "rejected",
+  comment: string,
+) => {
+  const existingSubmission = await prisma.submission.findUnique({
+    where: { id: submissionId },
+  });
+
+  if (!existingSubmission) {
+    throw new AppError("Submission not found", 404);
+  }
+
+  if (existingSubmission.status === status) {
+    throw new AppError(`Submission is already ${status}`, 400);
+  }
+
+  const updatedSubmission = await prisma.submission.update({
+    where: { id: submissionId },
+    data: {
+      status,
+      reviewedById: mentorId,
+      reviewedAt: new Date(),
+    },
+    include: {
+      user: {
+        select: { id: true, name: true, email: true },
+      },
+    },
+  });
+
+  // হার্ডকোডেড টেক্সট বাদ দিয়ে mentor এর দেওয়া comment সেভ করা হচ্ছে
+  await prisma.feedback.upsert({
+    where: {
+      submissionId_mentorId: { submissionId, mentorId },
+    },
+    update: { comment },
+    create: { submissionId, mentorId, comment },
+  });
+
+  return updatedSubmission;
 };
 
 export const getSubmissionByIdService = async (submissionId: string) => {
@@ -187,48 +237,4 @@ export const getSubmissionByIdService = async (submissionId: string) => {
   }
 
   return submission;
-};
-
-export const updateSubmissionStatusService = async (
-  submissionId: string,
-  mentorId: string,
-  status: "approved" | "rejected",
-  comment: string // নতুন প্যারামিটার যুক্ত করা হলো
-) => {
-  const existingSubmission = await prisma.submission.findUnique({
-    where: { id: submissionId },
-  });
-
-  if (!existingSubmission) {
-    throw new AppError("Submission not found", 404);
-  }
-
-  if (existingSubmission.status === status) {
-    throw new AppError(`Submission is already ${status}`, 400);
-  }
-
-  const updatedSubmission = await prisma.submission.update({
-    where: { id: submissionId },
-    data: {
-      status,
-      reviewedById: mentorId,
-      reviewedAt: new Date(),
-    },
-    include: {
-      user: {
-        select: { id: true, name: true, email: true },
-      },
-    },
-  });
-
-  // হার্ডকোডেড টেক্সট বাদ দিয়ে mentor এর দেওয়া comment সেভ করা হচ্ছে
-  await prisma.feedback.upsert({
-    where: {
-      submissionId_mentorId: { submissionId, mentorId },
-    },
-    update: { comment },
-    create: { submissionId, mentorId, comment },
-  });
-
-  return updatedSubmission;
 };
