@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.updateSubmissionStatusService = exports.getSubmissionByIdService = exports.getAllSubmissionsService = exports.getMySubmissionsService = exports.createSubmissionService = void 0;
+exports.getSubmissionByIdService = exports.updateSubmissionStatusService = exports.getAllSubmissionsService = exports.getMySubmissionsService = exports.createSubmissionService = void 0;
 const prisma_1 = require("../../../generated/prisma");
 const prisma_2 = require("../../db/prisma");
 const AppError_1 = require("../../utils/AppError");
@@ -100,7 +100,7 @@ const getAllSubmissionsService = async (page, limit, status) => {
         ]);
         // Stats calculation
         const statsData = await prisma_2.prisma.submission.groupBy({
-            by: ['status'],
+            by: ["status"],
             _count: {
                 status: true,
             },
@@ -110,11 +110,11 @@ const getAllSubmissionsService = async (page, limit, status) => {
             const count = s._count.status;
             stats.total += count;
             const lowerStatus = s.status.toLowerCase();
-            if (lowerStatus === 'pending')
+            if (lowerStatus === "pending")
                 stats.pending = count;
-            else if (lowerStatus === 'approved')
+            else if (lowerStatus === "approved")
                 stats.approved = count;
-            else if (lowerStatus === 'rejected')
+            else if (lowerStatus === "rejected")
                 stats.rejected = count;
         });
         return {
@@ -134,6 +134,40 @@ const getAllSubmissionsService = async (page, limit, status) => {
     }
 };
 exports.getAllSubmissionsService = getAllSubmissionsService;
+const updateSubmissionStatusService = async (submissionId, mentorId, status, comment) => {
+    const existingSubmission = await prisma_2.prisma.submission.findUnique({
+        where: { id: submissionId },
+    });
+    if (!existingSubmission) {
+        throw new AppError_1.AppError("Submission not found", 404);
+    }
+    if (existingSubmission.status === status) {
+        throw new AppError_1.AppError(`Submission is already ${status}`, 400);
+    }
+    const updatedSubmission = await prisma_2.prisma.submission.update({
+        where: { id: submissionId },
+        data: {
+            status,
+            reviewedById: mentorId,
+            reviewedAt: new Date(),
+        },
+        include: {
+            user: {
+                select: { id: true, name: true, email: true },
+            },
+        },
+    });
+    // হার্ডকোডেড টেক্সট বাদ দিয়ে mentor এর দেওয়া comment সেভ করা হচ্ছে
+    await prisma_2.prisma.feedback.upsert({
+        where: {
+            submissionId_mentorId: { submissionId, mentorId },
+        },
+        update: { comment },
+        create: { submissionId, mentorId, comment },
+    });
+    return updatedSubmission;
+};
+exports.updateSubmissionStatusService = updateSubmissionStatusService;
 const getSubmissionByIdService = async (submissionId) => {
     const submission = await prisma_2.prisma.submission.findUnique({
         where: { id: submissionId },
@@ -172,39 +206,4 @@ const getSubmissionByIdService = async (submissionId) => {
     return submission;
 };
 exports.getSubmissionByIdService = getSubmissionByIdService;
-const updateSubmissionStatusService = async (submissionId, mentorId, status, comment // নতুন প্যারামিটার যুক্ত করা হলো
-) => {
-    const existingSubmission = await prisma_2.prisma.submission.findUnique({
-        where: { id: submissionId },
-    });
-    if (!existingSubmission) {
-        throw new AppError_1.AppError("Submission not found", 404);
-    }
-    if (existingSubmission.status === status) {
-        throw new AppError_1.AppError(`Submission is already ${status}`, 400);
-    }
-    const updatedSubmission = await prisma_2.prisma.submission.update({
-        where: { id: submissionId },
-        data: {
-            status,
-            reviewedById: mentorId,
-            reviewedAt: new Date(),
-        },
-        include: {
-            user: {
-                select: { id: true, name: true, email: true },
-            },
-        },
-    });
-    // হার্ডকোডেড টেক্সট বাদ দিয়ে mentor এর দেওয়া comment সেভ করা হচ্ছে
-    await prisma_2.prisma.feedback.upsert({
-        where: {
-            submissionId_mentorId: { submissionId, mentorId },
-        },
-        update: { comment },
-        create: { submissionId, mentorId, comment },
-    });
-    return updatedSubmission;
-};
-exports.updateSubmissionStatusService = updateSubmissionStatusService;
 //# sourceMappingURL=submission.service.js.map
