@@ -9,6 +9,8 @@ import {
 } from "./mentor.service.js";
 import { AppError } from "../../utils/AppError.js";
 import { MentorStatus } from "../../../generated/prisma/index.js";
+import { Role } from "../../../generated/prisma/index.js";
+import type { AuthRequest } from "../../middlewares/authmiddleware.js";
 
 const isNonEmptyStringArray = (
   value: unknown,
@@ -93,17 +95,14 @@ export const getMentorByIdController = asyncHandler(
 // CREATE mentor
 
 export const createMentorController = asyncHandler(
-  async (req: Request, res: Response): Promise<void> => {
+  async (req: AuthRequest, res: Response): Promise<void> => {
     const {
-      userId,
       expertise,
       experience,
-      hourlyRate,
-      availability,
     } = getRequestBody(req.body);
 
-    if (typeof userId !== "string" || !userId.trim()) {
-      throw new AppError("userId is required", 400);
+    if (!req.user) {
+      throw new AppError("Authentication required. Please log in.", 401);
     }
 
     if (!isNonEmptyStringArray(expertise)) {
@@ -123,35 +122,10 @@ export const createMentorController = asyncHandler(
       );
     }
 
-    if (
-      hourlyRate !== undefined &&
-      !isNonNegativeNumber(hourlyRate)
-    ) {
-      throw new AppError(
-        "hourlyRate must be a non-negative number",
-        400,
-      );
-    }
-
-    if (
-      availability !== undefined &&
-      typeof availability !== "string"
-    ) {
-      throw new AppError(
-        "availability must be a string",
-        400,
-      );
-    }
-
     const mentor = await createMentorService({
-      userId: userId.trim(),
+      userId: req.user.id,
       expertise: expertise.map((item) => item.trim()),
       experience,
-      hourlyRate,
-      availability:
-        availability === undefined
-          ? undefined
-          : availability.trim(),
     });
 
     res.status(201).json({
@@ -165,16 +139,30 @@ export const createMentorController = asyncHandler(
 // UPDATE mentor
 
 export const updateMentorController = asyncHandler(
-  async (req: Request, res: Response): Promise<void> => {
+  async (req: AuthRequest, res: Response): Promise<void> => {
     const id = getMentorId(req);
+    const existingMentor = await getMentorByIdService(id);
 
     const {
       expertise,
       experience,
-      hourlyRate,
-      availability,
       status,
     } = getRequestBody(req.body);
+
+    if (!req.user) {
+      throw new AppError("Authentication required. Please log in.", 401);
+    }
+
+    if (
+      req.user.role !== Role.admin &&
+      existingMentor.user.id !== req.user.id
+    ) {
+      throw new AppError("You do not have permission to access this resource.", 403);
+    }
+
+    if (status !== undefined && req.user.role !== Role.admin) {
+      throw new AppError("Only admins can change mentor status.", 403);
+    }
 
     if (
       expertise !== undefined &&
@@ -197,26 +185,6 @@ export const updateMentorController = asyncHandler(
     }
 
     if (
-      hourlyRate !== undefined &&
-      !isNonNegativeNumber(hourlyRate)
-    ) {
-      throw new AppError(
-        "hourlyRate must be a non-negative number",
-        400,
-      );
-    }
-
-    if (
-      availability !== undefined &&
-      typeof availability !== "string"
-    ) {
-      throw new AppError(
-        "availability must be a string",
-        400,
-      );
-    }
-
-    if (
       status !== undefined &&
       !isMentorStatus(status)
     ) {
@@ -229,8 +197,6 @@ export const updateMentorController = asyncHandler(
     if (
       expertise === undefined &&
       experience === undefined &&
-      hourlyRate === undefined &&
-      availability === undefined &&
       status === undefined
     ) {
       throw new AppError(
@@ -245,11 +211,6 @@ export const updateMentorController = asyncHandler(
           ? undefined
           : expertise.map((item) => item.trim()),
       experience,
-      hourlyRate,
-      availability:
-        availability === undefined
-          ? undefined
-          : availability.trim(),
       status,
     });
 

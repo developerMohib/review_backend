@@ -5,6 +5,7 @@ const asyncHandler_js_1 = require("../../utils/asyncHandler.js");
 const mentor_service_js_1 = require("./mentor.service.js");
 const AppError_js_1 = require("../../utils/AppError.js");
 const index_js_1 = require("../../../generated/prisma/index.js");
+const index_js_2 = require("../../../generated/prisma/index.js");
 const isNonEmptyStringArray = (value) => Array.isArray(value) &&
     value.length > 0 &&
     value.every((item) => typeof item === "string" &&
@@ -50,9 +51,9 @@ exports.getMentorByIdController = (0, asyncHandler_js_1.asyncHandler)(async (req
 });
 // CREATE mentor
 exports.createMentorController = (0, asyncHandler_js_1.asyncHandler)(async (req, res) => {
-    const { userId, expertise, experience, hourlyRate, availability, } = getRequestBody(req.body);
-    if (typeof userId !== "string" || !userId.trim()) {
-        throw new AppError_js_1.AppError("userId is required", 400);
+    const { expertise, experience, } = getRequestBody(req.body);
+    if (!req.user) {
+        throw new AppError_js_1.AppError("Authentication required. Please log in.", 401);
     }
     if (!isNonEmptyStringArray(expertise)) {
         throw new AppError_js_1.AppError("expertise must be a non-empty array of non-empty strings", 400);
@@ -61,22 +62,10 @@ exports.createMentorController = (0, asyncHandler_js_1.asyncHandler)(async (req,
         !isNonNegativeNumber(experience)) {
         throw new AppError_js_1.AppError("experience must be a non-negative number", 400);
     }
-    if (hourlyRate !== undefined &&
-        !isNonNegativeNumber(hourlyRate)) {
-        throw new AppError_js_1.AppError("hourlyRate must be a non-negative number", 400);
-    }
-    if (availability !== undefined &&
-        typeof availability !== "string") {
-        throw new AppError_js_1.AppError("availability must be a string", 400);
-    }
     const mentor = await (0, mentor_service_js_1.createMentorService)({
-        userId: userId.trim(),
+        userId: req.user.id,
         expertise: expertise.map((item) => item.trim()),
         experience,
-        hourlyRate,
-        availability: availability === undefined
-            ? undefined
-            : availability.trim(),
     });
     res.status(201).json({
         success: true,
@@ -87,7 +76,18 @@ exports.createMentorController = (0, asyncHandler_js_1.asyncHandler)(async (req,
 // UPDATE mentor
 exports.updateMentorController = (0, asyncHandler_js_1.asyncHandler)(async (req, res) => {
     const id = getMentorId(req);
-    const { expertise, experience, hourlyRate, availability, status, } = getRequestBody(req.body);
+    const existingMentor = await (0, mentor_service_js_1.getMentorByIdService)(id);
+    const { expertise, experience, status, } = getRequestBody(req.body);
+    if (!req.user) {
+        throw new AppError_js_1.AppError("Authentication required. Please log in.", 401);
+    }
+    if (req.user.role !== index_js_2.Role.admin &&
+        existingMentor.user.id !== req.user.id) {
+        throw new AppError_js_1.AppError("You do not have permission to access this resource.", 403);
+    }
+    if (status !== undefined && req.user.role !== index_js_2.Role.admin) {
+        throw new AppError_js_1.AppError("Only admins can change mentor status.", 403);
+    }
     if (expertise !== undefined &&
         !isNonEmptyStringArray(expertise)) {
         throw new AppError_js_1.AppError("expertise must be a non-empty array of non-empty strings", 400);
@@ -96,22 +96,12 @@ exports.updateMentorController = (0, asyncHandler_js_1.asyncHandler)(async (req,
         !isNonNegativeNumber(experience)) {
         throw new AppError_js_1.AppError("experience must be a non-negative number", 400);
     }
-    if (hourlyRate !== undefined &&
-        !isNonNegativeNumber(hourlyRate)) {
-        throw new AppError_js_1.AppError("hourlyRate must be a non-negative number", 400);
-    }
-    if (availability !== undefined &&
-        typeof availability !== "string") {
-        throw new AppError_js_1.AppError("availability must be a string", 400);
-    }
     if (status !== undefined &&
         !isMentorStatus(status)) {
         throw new AppError_js_1.AppError("status must be PENDING, APPROVED or REJECTED", 400);
     }
     if (expertise === undefined &&
         experience === undefined &&
-        hourlyRate === undefined &&
-        availability === undefined &&
         status === undefined) {
         throw new AppError_js_1.AppError("Provide at least one field to update", 400);
     }
@@ -120,10 +110,6 @@ exports.updateMentorController = (0, asyncHandler_js_1.asyncHandler)(async (req,
             ? undefined
             : expertise.map((item) => item.trim()),
         experience,
-        hourlyRate,
-        availability: availability === undefined
-            ? undefined
-            : availability.trim(),
         status,
     });
     res.status(200).json({

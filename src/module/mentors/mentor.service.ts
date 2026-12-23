@@ -7,15 +7,11 @@ export interface CreateMentorInput {
   userId: string;
   expertise: string[];
   experience?: number | undefined;
-  hourlyRate?: number | undefined;
-  availability?: string | undefined;
 }
 
 export interface UpdateMentorInput {
   expertise?: string[] | undefined;
   experience?: number | undefined;
-  hourlyRate?: number | undefined;
-  availability?: string | undefined;
   status?: MentorStatus | undefined;
 }
 
@@ -74,14 +70,6 @@ export const createMentorService = async (
       ...(input.experience !== undefined && {
         experience: input.experience,
       }),
-
-      ...(input.hourlyRate !== undefined && {
-        hourlyRate: input.hourlyRate,
-      }),
-
-      ...(input.availability !== undefined && {
-        availability: input.availability,
-      }),
     },
 
     include: {
@@ -107,14 +95,6 @@ export const updateMentorService = async (
 
       ...(input.experience !== undefined && {
         experience: input.experience,
-      }),
-
-      ...(input.hourlyRate !== undefined && {
-        hourlyRate: input.hourlyRate,
-      }),
-
-      ...(input.availability !== undefined && {
-        availability: input.availability,
       }),
 
       ...(input.status !== undefined && {

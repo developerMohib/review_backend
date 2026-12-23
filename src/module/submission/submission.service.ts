@@ -18,6 +18,7 @@ export const createSubmissionService = async (
   if (existingPendingSubmission) {
     throw new AppError(
       "You already have a pending submission. Please wait for the mentor's review before submitting a new one.",
+      409,
     );
   }
 

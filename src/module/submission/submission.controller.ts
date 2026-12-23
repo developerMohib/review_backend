@@ -1,4 +1,4 @@
-import type { Request, Response } from "express";
+import type { Response } from "express";
 import { asyncHandler } from "../../utils/asyncHandler";
 import {
   createSubmissionService,
@@ -8,8 +8,9 @@ import {
   updateSubmissionStatusService,
 } from "./submission.service";
 import { createSubmissionSchema } from "./submission.validation";
-import { AuthRequest } from "../../middlewares/authmiddleware";
-import { SubmissionStatus } from "../../../generated/prisma";
+import type { AuthRequest } from "../../middlewares/authmiddleware";
+import { Role, SubmissionStatus } from "../../../generated/prisma";
+import { AppError } from "../../utils/AppError";
 
 type UpdatableStatus = Extract<SubmissionStatus, "approved" | "rejected">;
 
@@ -18,8 +19,8 @@ const isUpdatableStatus = (status: unknown): status is UpdatableStatus => {
 };
 
 export const createSubmissionController = asyncHandler(
-  async (req: Request, res: Response) => {
-    const userId = (req as any).user?.id || (req as any).auth?.userId;
+  async (req: AuthRequest, res: Response) => {
+    const userId = req.user?.id;
     if (!userId) {
       res.status(401).json({
         success: false,
@@ -106,6 +107,13 @@ export const getSubmissionByIdController = asyncHandler(
     }
 
     const submission = await getSubmissionByIdService(submissionId);
+
+    if (
+      req.user?.role === Role.student &&
+      submission.userId !== req.user.id
+    ) {
+      throw new AppError("You do not have permission to access this resource.", 403);
+    }
 
     res.status(200).json({
       success: true,

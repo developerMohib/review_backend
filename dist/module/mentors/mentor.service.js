@@ -52,12 +52,6 @@ const createMentorService = async (input) => {
             ...(input.experience !== undefined && {
                 experience: input.experience,
             }),
-            ...(input.hourlyRate !== undefined && {
-                hourlyRate: input.hourlyRate,
-            }),
-            ...(input.availability !== undefined && {
-                availability: input.availability,
-            }),
         },
         include: {
             user: {
@@ -77,12 +71,6 @@ const updateMentorService = async (id, input) => {
             }),
             ...(input.experience !== undefined && {
                 experience: input.experience,
-            }),
-            ...(input.hourlyRate !== undefined && {
-                hourlyRate: input.hourlyRate,
-            }),
-            ...(input.availability !== undefined && {
-                availability: input.availability,
             }),
             ...(input.status !== undefined && {
                 status: input.status,

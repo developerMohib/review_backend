@@ -13,7 +13,7 @@ const createSubmissionService = async (userId, input) => {
         },
     });
     if (existingPendingSubmission) {
-        throw new AppError_1.AppError("You already have a pending submission. Please wait for the mentor's review before submitting a new one.");
+        throw new AppError_1.AppError("You already have a pending submission. Please wait for the mentor's review before submitting a new one.", 409);
     }
     // ২. Secure Data Creation
     const newSubmission = await prisma_2.prisma.submission.create({

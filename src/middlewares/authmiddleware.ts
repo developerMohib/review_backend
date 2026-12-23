@@ -1,4 +1,4 @@
-import type { Request } from "express";
+import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { asyncHandler } from "../utils/asyncHandler";
 import { AppError } from "../utils/AppError";
@@ -73,3 +73,19 @@ export const authenticate = asyncHandler(
     next();
   },
 );
+
+export const authorizeRoles =
+  (...allowedRoles: Role[]) =>
+  (req: AuthRequest, _res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      next(new AppError("Authentication required. Please log in.", 401));
+      return;
+    }
+
+    if (!allowedRoles.includes(req.user.role)) {
+      next(new AppError("You do not have permission to access this resource.", 403));
+      return;
+    }
+
+    next();
+  };

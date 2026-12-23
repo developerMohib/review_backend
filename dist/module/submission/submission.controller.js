@@ -4,11 +4,13 @@ exports.updateSubmissionStatusController = exports.getSubmissionByIdController =
 const asyncHandler_1 = require("../../utils/asyncHandler");
 const submission_service_1 = require("./submission.service");
 const submission_validation_1 = require("./submission.validation");
+const prisma_1 = require("../../../generated/prisma");
+const AppError_1 = require("../../utils/AppError");
 const isUpdatableStatus = (status) => {
     return status === "approved" || status === "rejected";
 };
 exports.createSubmissionController = (0, asyncHandler_1.asyncHandler)(async (req, res) => {
-    const userId = req.user?.id || req.auth?.userId;
+    const userId = req.user?.id;
     if (!userId) {
         res.status(401).json({
             success: false,
@@ -74,6 +76,10 @@ exports.getSubmissionByIdController = (0, asyncHandler_1.asyncHandler)(async (re
         return;
     }
     const submission = await (0, submission_service_1.getSubmissionByIdService)(submissionId);
+    if (req.user?.role === prisma_1.Role.student &&
+        submission.userId !== req.user.id) {
+        throw new AppError_1.AppError("You do not have permission to access this resource.", 403);
+    }
     res.status(200).json({
         success: true,
         message: "Submission fetched successfully",

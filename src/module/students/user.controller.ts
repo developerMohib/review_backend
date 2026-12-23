@@ -10,6 +10,8 @@ import {
   updateUserService,
 } from "./user.service.js";
 import { updateUserSchema } from "./user.validator.js";
+import type { AuthRequest } from "../../middlewares/authmiddleware.js";
+import { Role } from "../../../generated/prisma/index.js";
 
 // import { updateUserSchema } from "./user.validator.js";
 
@@ -37,8 +39,12 @@ export const getAllUsersController = asyncHandler(
 );
 
 export const getUserByIdController = asyncHandler(
-  async (req: Request, res: Response): Promise<void> => {
+  async (req: AuthRequest, res: Response): Promise<void> => {
     const id = getUserId(req);
+
+    if (req.user?.role !== Role.admin && req.user?.id !== id) {
+      throw new AppError("You do not have permission to access this resource.", 403);
+    }
 
     const user = await getUserByIdService(id);
 
@@ -51,10 +57,21 @@ export const getUserByIdController = asyncHandler(
 );
 
 export const updateUserController = asyncHandler(
-  async (req: Request, res: Response): Promise<void> => {
+  async (req: AuthRequest, res: Response): Promise<void> => {
     const id = getUserId(req);
 
+    if (req.user?.role !== Role.admin && req.user?.id !== id) {
+      throw new AppError("You do not have permission to access this resource.", 403);
+    }
+
     const validatedInput = updateUserSchema.parse(req.body);
+
+    if (
+      validatedInput.isActive !== undefined &&
+      req.user?.role !== Role.admin
+    ) {
+      throw new AppError("Only admins can change user active status.", 403);
+    }
 
     const user = await updateUserService(id, validatedInput);
 
